@@ -1,108 +1,84 @@
-<!-- /========第1段.(HTML基礎架構與介面佈局)========/ -->
+<!-- /========第1段.(HTML基礎架構與線上狀態介面)========/ -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>香港全城格價網 | 惠康・百佳・萬寧・屈臣氏・7-11・OK 實時對比</title>
+    <title>香港全城格價網 | 實時對接消委會線上數據庫</title>
 </head>
 <body>
     <!-- 頂部導航欄 -->
     <header class="navbar">
         <div class="container nav-content">
             <div class="logo">
-                <span class="logo-badge">HK</span>
-                <h1>全城格價通</h1>
+                <span class="logo-badge">LIVE</span>
+                <h1>香港全城格價通</h1>
             </div>
             <div class="nav-actions">
-                <button id="btn-import-modal" class="btn-outline">📥 匯入消委會 CSV / JSON</button>
-                <span class="update-tag" id="last-updated">數據更新：今日</span>
+                <button id="btn-reload-online" class="btn-outline">🔄 重新同步線上數據</button>
+                <span class="update-tag" id="last-updated">連線狀態：準備讀取...</span>
             </div>
         </div>
     </header>
 
-    <!-- 搜尋與篩選控制區 -->
+    <!-- 搜尋與動態篩選控制區 -->
     <section class="hero-search">
         <div class="container">
-            <h2>一鍵格盡全港超市、個人護理店及便利店</h2>
-            <p class="subtitle">涵蓋惠康、百佳、萬寧、屈臣氏、7-Eleven、OK便利店及 AEON</p>
+            <h2>實時對比全港超市及個人護理店真實價格</h2>
+            <p class="subtitle">數據來源：香港消費者委員會「格價資訊通」DATA.GOV.HK 每日開放數據集</p>
             
             <div class="search-box">
-                <input type="text" id="search-input" placeholder="輸入貨品名稱或品牌（例如：維他檸檬茶、出前一丁、Tempo、牙膏...）">
-                <button id="search-btn" class="btn-primary">搜尋格價</button>
+                <input type="text" id="search-input" placeholder="搜尋數千款真實貨品（例如：維他、出前一丁、Tempo、牙膏、米、洗頭水...）">
+                <button id="search-btn" class="btn-primary">即時搜尋</button>
             </div>
 
-            <!-- 類別快速篩選標籤 -->
+            <!-- 動態類別篩選標籤（會根據線上數據自動生成） -->
             <div class="filter-bar">
                 <div class="category-tabs" id="category-tabs">
-                    <button class="tab active" data-cat="all">全部貨品</button>
-                    <button class="tab" data-cat="drinks">飲品沖劑</button>
-                    <button class="tab" data-cat="food">糧油麵食</button>
-                    <button class="tab" data-cat="personal">個人護理</button>
-                    <button class="tab" data-cat="household">家居清潔</button>
+                    <button class="tab active" data-cat="all">全部分類</button>
                 </div>
 
-                <!-- 商店篩選器 -->
+                <!-- 動態商店篩選器（會根據線上數據自動生成） -->
                 <div class="store-filters" id="store-filters">
-                    <label><input type="checkbox" value="惠康" checked> 惠康</label>
-                    <label><input type="checkbox" value="百佳" checked> 百佳</label>
-                    <label><input type="checkbox" value="萬寧" checked> 萬寧</label>
-                    <label><input type="checkbox" value="屈臣氏" checked> 屈臣氏</label>
-                    <label><input type="checkbox" value="7-Eleven" checked> 7-11</label>
-                    <label><input type="checkbox" value="OK便利店" checked> OK</label>
+                    <span>正在偵測線上商戶...</span>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- 主內容區：排序工具列與格價結果列表 -->
+    <!-- 主內容區：載入進度條、工具列與格價結果列表 -->
     <main class="container main-section">
+        <!-- 線上載入狀態提示橫幅 -->
+        <div id="status-banner" class="status-banner">
+            <div class="spinner"></div>
+            <div id="status-text">正在從 DATA.GOV.HK 下載最新格價數據庫，請稍候...</div>
+        </div>
+
         <div class="toolbar">
-            <div class="result-count">共找到 <strong id="total-count">0</strong> 件對比貨品</div>
+            <div class="result-count">
+                數據庫總計 <strong id="db-total">0</strong> 件貨品 ｜ 目前顯示 <strong id="total-count">0</strong> 件（為保流暢每頁最多顯示 60 件，請善用搜尋）
+            </div>
             <div class="sort-box">
                 <label for="sort-select">排序方式：</label>
                 <select id="sort-select">
-                    <option value="default">預設推薦</option>
-                    <option value="lowest">最低價優先</option>
                     <option value="diff">最大差價（慳最多）優先</option>
+                    <option value="lowest">最低價優先</option>
+                    <option value="default">預設順序</option>
                 </select>
             </div>
         </div>
 
         <!-- 格價卡片網格容器 -->
-        <div id="product-grid" class="product-grid">
-            <!-- 由第4段 JS 動態生成商品格價卡片 -->
-        </div>
+        <div id="product-grid" class="product-grid"></div>
     </main>
-
-    <!-- 匯入外部 CSV/JSON 數據彈窗 -->
-    <div id="import-modal" class="modal hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>匯入自訂或 DATA.GOV.HK 數據</h3>
-                <button id="close-modal" class="close-btn">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p>你可以將 Python 抓取嘅 JSON 格式貼喺下面，或者上載消委會 CSV 檔案即時更新格價表：</p>
-                <input type="file" id="csv-file-input" accept=".csv,.json">
-                <textarea id="json-textarea" rows="6" placeholder='格式範例：[{"name":"測試商品","brand":"品牌","spec":"500ml","category":"drinks","prices":{"惠康":10.5,"百佳":9.9}}]'></textarea>
-            </div>
-            <div class="modal-footer">
-                <button id="btn-load-sample" class="btn-outline">載入範例格式</button>
-                <button id="btn-apply-data" class="btn-primary">確認更新數據</button>
-            </div>
-        </div>
-    </div>
 
     <!-- 頁尾 -->
     <footer class="footer">
         <div class="container">
-            <p>香港全城格價網範本 | 支援對接消委會「格價資訊通」DATA.GOV.HK 數據集</p>
+            <p>數據實時串流自香港特別行政區政府開放數據平台 (DATA.GOV.HK) － 消費者委員會「格價資訊通」</p>
         </div>
     </footer>
-<!-- /========第1段(HTML基礎架構與介面佈局). END========/ -->
-
-
+<!-- /========第1段(HTML基礎架構與線上狀態介面). END========/ -->
 
 <!-- /========第2段.(CSS視覺樣式與商戶主題配色)========/ -->
 <style>
@@ -116,13 +92,6 @@
         --text-main: #1e293b;
         --text-muted: #64748b;
         --border: #e2e8f0;
-        /* 各大商戶專屬識別色 */
-        --wellcome: #e11d48;
-        --parknshop: #0284c7;
-        --mannings: #f97316;
-        --watsons: #0d9488;
-        --seven: #15803d;
-        --circlek: #dc2626;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -138,169 +107,247 @@
     .navbar { background: var(--bg-card); border-bottom: 1px solid var(--border); padding: 14px 0; position: sticky; top: 0; z-index: 100; }
     .nav-content { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     .logo { display: flex; align-items: center; gap: 10px; }
-    .logo-badge { background: var(--primary); color: #fff; font-weight: bold; padding: 4px 8px; border-radius: 6px; font-size: 14px; }
+    .logo-badge { background: #16a34a; color: #fff; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px; letter-spacing: 0.5px; }
     .logo h1 { font-size: 20px; color: var(--primary); }
     .nav-actions { display: flex; align-items: center; gap: 12px; }
     .update-tag { font-size: 12px; color: var(--text-muted); background: #f1f5f9; padding: 4px 10px; border-radius: 20px; }
 
     /* 按鈕樣式 */
     button { cursor: pointer; font-family: inherit; border: none; border-radius: 8px; font-weight: 600; transition: 0.2s; }
-    .btn-primary { background: var(--primary); color: #fff; padding: 10px 20px; }
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary { background: #f59e0b; color: #1e293b; padding: 12px 22px; font-size: 15px; }
+    .btn-primary:hover { background: #d97706; }
     .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); padding: 7px 14px; font-size: 13px; }
     .btn-outline:hover { background: #eff6ff; }
 
     /* 搜尋與篩選區 */
-    .hero-search { background: linear-gradient(135deg, #0f4c81 0%, #1e6091 100%); color: #fff; padding: 32px 0; }
-    .hero-search h2 { font-size: 24px; margin-bottom: 6px; }
-    .subtitle { font-size: 14px; opacity: 0.9; margin-bottom: 20px; }
-    .search-box { display: flex; gap: 10px; max-width: 720px; margin-bottom: 20px; }
+    .hero-search { background: linear-gradient(135deg, #0f4c81 0%, #1e6091 100%); color: #fff; padding: 28px 0; }
+    .hero-search h2 { font-size: 23px; margin-bottom: 6px; }
+    .subtitle { font-size: 13px; opacity: 0.9; margin-bottom: 18px; }
+    .search-box { display: flex; gap: 10px; max-width: 760px; margin-bottom: 18px; }
     .search-box input { flex: 1; padding: 12px 16px; border-radius: 8px; border: none; font-size: 15px; outline: none; }
-    .search-box .btn-primary { background: #f59e0b; color: #1e293b; font-size: 15px; }
-    .search-box .btn-primary:hover { background: #d97706; }
 
-    .filter-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.2); }
-    .category-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .tab { background: rgba(255,255,255,0.15); color: #fff; padding: 6px 14px; font-size: 13px; border-radius: 20px; }
+    .filter-bar { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.2); }
+    .category-tabs { display: flex; gap: 8px; flex-wrap: wrap; max-height: 84px; overflow-y: auto; }
+    .tab { background: rgba(255,255,255,0.15); color: #fff; padding: 5px 12px; font-size: 12px; border-radius: 20px; }
     .tab.active, .tab:hover { background: #fff; color: var(--primary); }
-    .store-filters { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
-    .store-filters label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .store-filters { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; background: rgba(0,0,0,0.15); padding: 8px 12px; border-radius: 8px; }
+    .store-filters label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+    /* 狀態提示條 */
+    .status-banner { display: flex; align-items: center; gap: 12px; background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-size: 14px; font-weight: 500; }
+    .status-banner.error { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+    .status-banner.hidden { display: none; }
+    .spinner { width: 18px; height: 18px; border: 3px solid #bae6fd; border-top-color: #0284c7; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* 工具列與商品網格 */
     .main-section { padding: 24px 16px 48px; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; font-size: 14px; }
     .sort-box select { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
     .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
 
     /* 單一商品格價卡片 */
     .card { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); padding: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); display: flex; flex-direction: column; justify-content: space-between; }
-    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
     .brand-tag { font-size: 12px; color: var(--primary); background: #e0f2fe; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
-    .save-badge { font-size: 12px; color: #fff; background: var(--accent); padding: 2px 8px; border-radius: 4px; font-weight: bold; }
-    .product-title { font-size: 17px; font-weight: 700; margin: 6px 0 2px; }
-    .product-spec { font-size: 13px; color: var(--text-muted); }
+    .cat-tag { font-size: 11px; color: var(--text-muted); background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+    .save-badge { font-size: 12px; color: #fff; background: var(--accent); padding: 2px 8px; border-radius: 4px; font-weight: bold; white-space: nowrap; }
+    .product-title { font-size: 16px; font-weight: 700; margin: 4px 0; color: #0f172a; }
+    .product-spec { font-size: 12px; color: var(--text-muted); }
 
     /* 商戶價格列表 */
     .price-list { list-style: none; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
-    .price-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 6px; margin-bottom: 6px; background: #f8fafc; font-size: 14px; }
+    .price-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 6px; margin-bottom: 5px; background: #f8fafc; font-size: 13px; }
     .price-row.best-price { background: #ecfdf5; border: 1px solid #6ee7b7; }
-    .store-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-    .store-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .store-name { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+    .store-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
     .price-val { font-weight: 700; font-size: 15px; }
-    .best-tag { font-size: 11px; background: var(--success); color: #fff; padding: 1px 6px; border-radius: 4px; margin-left: 6px; }
-    .na-price { color: #94a3b8; font-size: 13px; font-weight: normal; }
-
-    /* 彈窗與頁尾 */
-    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 16px; }
-    .modal.hidden { display: none; }
-    .modal-content { background: #fff; width: 100%; max-width: 540px; border-radius: 12px; padding: 20px; }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .close-btn { background: none; font-size: 24px; color: var(--text-muted); }
-    .modal-body textarea { width: 100%; margin-top: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: monospace; font-size: 12px; }
-    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    .best-tag { font-size: 11px; background: var(--success); color: #fff; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+    .offer-note { display: block; font-size: 11px; color: #d97706; font-weight: normal; }
     .footer { text-align: center; padding: 20px; color: var(--text-muted); font-size: 13px; border-top: 1px solid var(--border); background: #fff; }
 </style>
 <!-- /========第2段(CSS視覺樣式與商戶主題配色). END========/ -->
 
 
-<!-- /========第3段.(商戶設定與香港貨品價格資料庫)========/ -->
+<!-- /========第3段.(線上API數據源設定與串流解析器)========/ -->
 <script>
-    // 1. 商戶主題色對照表（方便日後擴充 AEON、Donki、HKTVmall 等）
-    const STORE_CONFIG = {
-        "惠康": { color: "#e11d48" },
-        "百佳": { color: "#0284c7" },
-        "萬寧": { color: "#f97316" },
-        "屈臣氏": { color: "#0d9488" },
-        "7-Eleven": { color: "#15803d" },
-        "OK便利店": { color: "#dc2626" }
+    // 1. 香港政府開放數據平台（消委會格價資訊通）官方直連網址
+    const ONLINE_DATA_SOURCES = {
+        csv_tc: "https://consumer.org.hk",
+        json_all: "https://consumer.org.hk"
     };
 
-    // 2. 預設格價資料庫（涵蓋各大超市、個人護理店及便利店常見貨品）
-    let PRODUCT_DATABASE = [
-        {
-            id: "HK001",
-            brand: "維他 VITA",
-            name: "檸檬茶飲品 6包裝",
-            spec: "250ml x 6",
-            category: "drinks",
-            prices: { "惠康": 16.5, "百佳": 15.9, "萬寧": null, "屈臣氏": 18.0, "7-Eleven": 24.0, "OK便利店": 23.5 }
-        },
-        {
-            id: "HK002",
-            brand: "出前一丁",
-            name: "麻油味即食麵 5包裝",
-            spec: "100g x 5",
-            category: "food",
-            prices: { "惠康": 21.5, "百佳": 20.9, "萬寧": null, "屈臣氏": null, "7-Eleven": 28.0, "OK便利店": 27.5 }
-        },
-        {
-            id: "HK003",
-            brand: "高露潔 Colgate",
-            name: "三重功效牙膏孖裝",
-            spec: "180g x 2",
-            category: "personal",
-            prices: { "惠康": 26.9, "百佳": 27.5, "萬寧": 24.9, "屈臣氏": 25.5, "7-Eleven": null, "OK便利店": null }
-        },
-        {
-            id: "HK004",
-            brand: "Tempo 得寶",
-            name: "天然無香迷你紙手帕 36包",
-            spec: "4層 x 36包",
-            category: "household",
-            prices: { "惠康": 34.0, "百佳": 32.9, "萬寧": 31.5, "屈臣氏": 32.0, "7-Eleven": null, "OK便利店": null }
-        },
-        {
-            id: "HK005",
-            brand: "可口可樂 Coca-Cola",
-            name: "原味汽水 8罐裝",
-            spec: "330ml x 8",
-            category: "drinks",
-            prices: { "惠康": 29.9, "百佳": 31.0, "萬寧": null, "屈臣氏": 32.5, "7-Eleven": 42.0, "OK便利店": 40.0 }
-        },
-        {
-            id: "HK006",
-            brand: "金象牌",
-            name: "頂上茉莉香米",
-            spec: "8公斤",
-            category: "food",
-            prices: { "惠康": 86.9, "百佳": 84.9, "萬寧": null, "屈臣氏": null, "7-Eleven": null, "OK便利店": null }
-        },
-        {
-            id: "HK007",
-            brand: "多芬 Dove",
-            name: "深層營潤滋養美肌沐浴乳",
-            spec: "1000ml",
-            category: "personal",
-            prices: { "惠康": 42.9, "百佳": 41.9, "萬寧": 38.9, "屈臣氏": 39.9, "7-Eleven": null, "OK便利店": null }
-        },
-        {
-            id: "HK008",
-            brand: "獅王 Lion",
-            name: "潔白物語納米樂超濃縮洗衣液",
-            spec: "660g",
-            category: "household",
-            prices: { "惠康": 36.9, "百佳": 35.5, "萬寧": 34.0, "屈臣氏": 35.9, "7-Eleven": null, "OK便利店": null }
+    // 2. 商戶主題色自動配對表（支援常見香港連鎖店，新商戶會自動分配顏色）
+    const STORE_COLORS = {
+        "惠康": "#e11d48",
+        "百佳": "#0284c7",
+        "萬寧": "#f97316",
+        "屈臣氏": "#0d9488",
+        "Market Place": "#7c3aed",
+        "AEON": "#db2777",
+        "大昌食品": "#2563eb",
+        "莎莎": "#ec4899",
+        "卓悅": "#ea580c",
+        "7-Eleven": "#15803d",
+        "OK便利店": "#dc2626"
+    };
+
+    function getStoreColor(storeName) {
+        for (const key in STORE_COLORS) {
+            if (storeName.includes(key)) return STORE_COLORS[key];
         }
-    ];
+        return "#475569";
+    }
+
+    // 3. 通用 CSV 解析器（正確處理雙引號內的逗號）
+    function parseCSV(text) {
+        const rows = [];
+        let row = [], val = "", inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i], next = text[i + 1];
+            if (char === '"' && inQuotes && next === '"') { val += '"'; i++; }
+            else if (char === '"') { inQuotes = !inQuotes; }
+            else if (char === ',' && !inQuotes) { row.push(val.trim()); val = ""; }
+            else if ((char === '\n' || (char === '\r' && next === '\n')) && !inQuotes) {
+                if (char === '\r') i++;
+                row.push(val.trim());
+                if (row.length > 1) rows.push(row);
+                row = []; val = "";
+            } else { val += char; }
+        }
+        if (val || row.length) { row.push(val.trim()); rows.push(row); }
+        return rows;
+    }
+
+    // 4. 多重代理連線抓取函式（自動克服本地開啟 HTML 時的 CORS 限制）
+    async function fetchOnlineText(targetUrl) {
+        const endpoints = [
+            targetUrl,
+            `https://allorigins.win{encodeURIComponent(targetUrl)}`,
+            `https://corsproxy.io{encodeURIComponent(targetUrl)}`
+        ];
+
+        let lastError = null;
+        for (const url of endpoints) {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const text = await res.text();
+                if (text && text.length > 200) return text;
+            } catch (err) {
+                lastError = err;
+            }
+        }
+        throw new Error("無法連接線上數據庫：" + (lastError?.message || "網絡異常"));
+    }
+
+    // 5. 從線上 CSV 載入並標準化為格價系統資料結構
+    async function loadLiveOnlineData() {
+        const rawText = await fetchOnlineText(ONLINE_DATA_SOURCES.csv_tc);
+        // 移除 UTF-8 BOM 標記
+        const cleanText = rawText.replace(/^\uFEFF/, "");
+        const rows = parseCSV(cleanText);
+        if (rows.length < 2) throw new Error("線上 CSV 檔案內容為空");
+
+        const headers = rows[0];
+        // 自動偵測欄位索引（兼容消委會中英文欄位名稱）
+        const findCol = (keywords) => headers.findIndex(h => keywords.some(k => h.toLowerCase().includes(k)));
+
+        const idxCode = findCol(["code", "編號", "id"]);
+        const idxCat1 = findCol(["cat1", "category 1", "類別 1", "大類"]);
+        const idxCat2 = findCol(["cat2", "category 2", "類別 2", "細類"]);
+        const idxBrand = findCol(["brand", "品牌"]);
+        const idxName = findCol(["product", "name", "貨品", "名稱"]);
+        const idxStore = findCol(["supermarket", "store", "merchant", "商戶", "超市", "店舖"]);
+        const idxPrice = findCol(["price", "價格", "售價"]);
+        const idxOffer = findCol(["offer", "remark", "優惠", "備註"]);
+
+        const productMap = new Map();
+        const detectedStores = new Set();
+        const detectedCategories = new Set();
+
+        for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            const name = r[idxName] || "";
+            const store = r[idxStore] || "";
+            const priceStr = (r[idxPrice] || "").replace(/[^0-9.]/g, "");
+            const price = parseFloat(priceStr);
+
+            if (!name || !store || isNaN(price) || price <= 0) continue;
+
+            const brand = (idxBrand >= 0 && r[idxBrand]) ? r[idxBrand] : "精選品牌";
+            const cat = (idxCat1 >= 0 && r[idxCat1]) ? r[idxCat1] : "其他貨品";
+            const subCat = (idxCat2 >= 0 && r[idxCat2]) ? r[idxCat2] : "";
+            const offer = (idxOffer >= 0 && r[idxOffer]) ? r[idxOffer] : "";
+            const key = (idxCode >= 0 && r[idxCode]) ? r[idxCode] : `${brand}_${name}`;
+
+            detectedStores.add(store);
+            detectedCategories.add(cat);
+
+            if (!productMap.has(key)) {
+                productMap.set(key, {
+                    id: key,
+                    brand: brand,
+                    name: name,
+                    category: cat,
+                    subCategory: subCat,
+                    prices: {},
+                    offers: {}
+                });
+            }
+
+            const item = productMap.get(key);
+            // 若同一商戶有多個報價，保留最低有效價
+            if (!item.prices[store] || price < item.prices[store]) {
+                item.prices[store] = price;
+                if (offer) item.offers[store] = offer;
+            }
+        }
+
+        return {
+            products: Array.from(productMap.values()),
+            stores: Array.from(detectedStores),
+            categories: Array.from(detectedCategories)
+        };
+    }
 </script>
-<!-- /========第3段(商戶設定與香港貨品價格資料庫). END========/ -->
-
-
-<!-- /========第4段.(格價計算核心與互動功能邏輯)========/ -->
+<!-- /========第3段(線上API數據源設定與串流解析器). END========/ -->
+<!-- /========第4段.(格價計算核心與動態介面渲染)========/ -->
 <script>
-    // 狀態管理
+    // 全域狀態（完全由第3段線上抓回來的數據填充）
+    let LIVE_PRODUCTS = [];
+    let ALL_STORES = [];
+    let activeStores = [];
     let currentCategory = "all";
     let searchQuery = "";
-    let sortBy = "default";
-    let activeStores = Object.keys(STORE_CONFIG);
+    let sortBy = "diff";
 
-    // DOM 元素快取
+    // DOM 元素
     const productGrid = document.getElementById("product-grid");
+    const statusBanner = document.getElementById("status-banner");
+    const statusText = document.getElementById("status-text");
+    const dbTotalEl = document.getElementById("db-total");
     const totalCountEl = document.getElementById("total-count");
+    const lastUpdatedEl = document.getElementById("last-updated");
     const searchInput = document.getElementById("search-input");
     const sortSelect = document.getElementById("sort-select");
 
-    // 計算單一商品喺已選商戶中嘅最低價與最大差價
+    // 動態建立頂部「分類按鈕」與「商戶勾選框」
+    function buildDynamicFilters(categories, stores) {
+        const catContainer = document.getElementById("category-tabs");
+        catContainer.innerHTML = `<button class="tab active" data-cat="all">全部分類 (${LIVE_PRODUCTS.length})</button>` +
+            categories.map(cat => `<button class="tab" data-cat="${cat}">${cat}</button>`).join("");
+
+        const storeContainer = document.getElementById("store-filters");
+        storeContainer.innerHTML = stores.map(store => `
+            <label>
+                <input type="checkbox" value="${store}" checked>
+                <span>${store}</span>
+            </label>
+        `).join("");
+    }
+
+    // 計算單一商品在已勾選商戶中的最低價與差價
     function analyzePrices(pricesObj) {
         let validEntries = [];
         for (const store of activeStores) {
@@ -309,93 +356,81 @@
                 validEntries.push({ store, price: p });
             }
         }
-        if (validEntries.length === 0) return { minPrice: Infinity, maxPrice: 0, diff: 0, entries: [] };
+        if (validEntries.length === 0) return { minPrice: Infinity, diff: 0, entries: [] };
 
         validEntries.sort((a, b) => a.price - b.price);
         const minPrice = validEntries[0].price;
         const maxPrice = validEntries[validEntries.length - 1].price;
         const diff = +(maxPrice - minPrice).toFixed(1);
 
-        return { minPrice, maxPrice, diff, entries: validEntries };
+        return { minPrice, diff, entries: validEntries };
     }
 
-    // 渲染格價卡片
+    // 渲染格價卡片（為避免數千張卡片同時渲染令瀏覽器卡頓，每次渲染前 60 項最匹配結果）
     function renderProducts() {
-        // 1. 過濾類別與關鍵字
-        let filtered = PRODUCT_DATABASE.filter(item => {
+        const keyword = searchQuery.trim().toLowerCase();
+
+        let filtered = LIVE_PRODUCTS.filter(item => {
             const matchCat = currentCategory === "all" || item.category === currentCategory;
-            const keyword = searchQuery.trim().toLowerCase();
-            const matchText = !keyword || 
-                item.name.toLowerCase().includes(keyword) || 
-                item.brand.toLowerCase().includes(keyword);
+            const matchText = !keyword ||
+                item.name.toLowerCase().includes(keyword) ||
+                item.brand.toLowerCase().includes(keyword) ||
+                item.subCategory.toLowerCase().includes(keyword);
             return matchCat && matchText;
         });
 
-        // 2. 附加價格分析數據
-        let enriched = filtered.map(item => ({
-            ...item,
-            analysis: analyzePrices(item.prices)
-        }));
+        let enriched = filtered
+            .map(item => ({ ...item, analysis: analyzePrices(item.prices) }))
+            .filter(item => item.analysis.entries.length > 0);
 
-        // 3. 排序邏輯
-        if (sortBy === "lowest") {
-            enriched.sort((a, b) => a.analysis.minPrice - b.analysis.minPrice);
-        } else if (sortBy === "diff") {
+        if (sortBy === "diff") {
             enriched.sort((a, b) => b.analysis.diff - a.analysis.diff);
+        } else if (sortBy === "lowest") {
+            enriched.sort((a, b) => a.analysis.minPrice - b.analysis.minPrice);
         }
 
         totalCountEl.textContent = enriched.length;
+        const displayList = enriched.slice(0, 60);
 
-        // 4. 生成 HTML
-        if (enriched.length === 0) {
-            productGrid.innerHTML = `<p style="grid-column:1/-1;text-align:center;padding:40px;color:#64748b;">找不到符合條件的格價貨品，請嘗試其他關鍵字或重設篩選。</p>`;
+        if (displayList.length === 0) {
+            productGrid.innerHTML = `<p style="grid-column:1/-1;text-align:center;padding:40px;color:#64748b;">找不到符合條件的線上格價貨品，請嘗試其他關鍵字。</p>`;
             return;
         }
 
-        productGrid.innerHTML = enriched.map(item => {
+        productGrid.innerHTML = displayList.map(item => {
             const { minPrice, diff, entries } = item.analysis;
-            
-            // 產生各店鋪價格行（按平到貴排列，無貨商戶排最後）
-            let rowsHtml = entries.map(entry => {
-                const isBest = entry.price === minPrice;
-                const dotColor = STORE_CONFIG[entry.store]?.color || "#64748b";
+
+            const rowsHtml = entries.map(entry => {
+                const isBest = entry.price === minPrice && entries.length > 1;
+                const dotColor = getStoreColor(entry.store);
+                const offerText = item.offers[entry.store] || "";
+
                 return `
                     <li class="price-row ${isBest ? 'best-price' : ''}">
-                        <span class="store-name">
-                            <span class="store-dot" style="background:${dotColor}"></span>
-                            ${entry.store}
-                            ${isBest ? '<span class="best-tag">全場最平</span>' : ''}
-                        </span>
+                        <div>
+                            <span class="store-name">
+                                <span class="store-dot" style="background:${dotColor}"></span>
+                                ${entry.store}
+                                ${isBest ? '<span class="best-tag">最平</span>' : ''}
+                            </span>
+                            ${offerText ? `<span class="offer-note">🏷️ ${offerText}</span>` : ''}
+                        </div>
                         <span class="price-val">$${entry.price.toFixed(1)}</span>
                     </li>
                 `;
             }).join("");
 
-            // 顯示已勾選但無此貨品價格嘅商戶
-            activeStores.forEach(store => {
-                if (item.prices[store] === null || item.prices[store] === undefined) {
-                    const dotColor = STORE_CONFIG[store]?.color || "#cbd5e1";
-                    rowsHtml += `
-                        <li class="price-row">
-                            <span class="store-name" style="opacity:0.6">
-                                <span class="store-dot" style="background:${dotColor}"></span>
-                                ${store}
-                            </span>
-                            <span class="na-price">暫無報價 / 缺貨</span>
-                        </li>
-                    `;
-                }
-            });
-
             return `
                 <article class="card">
                     <div>
                         <div class="card-header">
-                            <span class="brand-tag">${item.brand}</span>
-                            ${diff > 0 ? `<span class="save-badge">最高慳 $${diff.toFixed(1)}</span>` : ''}
+                            <div>
+                                <span class="brand-tag">${item.brand}</span>
+                                <span class="cat-tag">${item.subCategory || item.category}</span>
+                            </div>
+                            ${diff > 0 ? `<span class="save-badge">慳 $${diff.toFixed(1)}</span>` : ''}
                         </div>
                         <h3 class="product-title">${item.name}</h3>
-                        <p class="product-spec">規格：${item.spec}</p>
                     </div>
                     <ul class="price-list">${rowsHtml}</ul>
                 </article>
@@ -403,23 +438,46 @@
         }).join("");
     }
 
-    // 事件監聽器綁定
+    // 啟動線上數據同步程序
+    async function initOnlineSync() {
+        statusBanner.classList.remove("hidden", "error");
+        statusText.textContent = "正在從 DATA.GOV.HK 實時下載消委會格價數據庫，請稍候...";
+        lastUpdatedEl.textContent = "連線狀態：同步中...";
+
+        try {
+            const data = await loadLiveOnlineData();
+            LIVE_PRODUCTS = data.products;
+            ALL_STORES = data.stores;
+            activeStores = [...ALL_STORES];
+
+            dbTotalEl.textContent = LIVE_PRODUCTS.length;
+            buildDynamicFilters(data.categories, data.stores);
+            renderProducts();
+
+            statusBanner.classList.add("hidden");
+            const now = new Date();
+            lastUpdatedEl.textContent = `線上已同步：${now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' })} (${LIVE_PRODUCTS.length}件貨品)`;
+        } catch (err) {
+            statusBanner.classList.add("error");
+            statusText.innerHTML = `⚠️ 線上數據載入失敗：${err.message}。請檢查網絡連線或按右上角「重新同步線上數據」再試。`;
+            lastUpdatedEl.textContent = "連線狀態：離線 / 失敗";
+        }
+    }
+
+    // 綁定互動事件
+    document.getElementById("btn-reload-online").addEventListener("click", initOnlineSync);
     document.getElementById("search-btn").addEventListener("click", () => {
         searchQuery = searchInput.value;
         renderProducts();
     });
-
     searchInput.addEventListener("input", (e) => {
         searchQuery = e.target.value;
         renderProducts();
     });
-
     sortSelect.addEventListener("change", (e) => {
         sortBy = e.target.value;
         renderProducts();
     });
-
-    // 分類標籤切換
     document.getElementById("category-tabs").addEventListener("click", (e) => {
         if (!e.target.classList.contains("tab")) return;
         document.querySelectorAll(".tab").forEach(btn => btn.classList.remove("active"));
@@ -427,64 +485,15 @@
         currentCategory = e.target.dataset.cat;
         renderProducts();
     });
-
-    // 商戶勾選切換
     document.getElementById("store-filters").addEventListener("change", () => {
         const checked = document.querySelectorAll("#store-filters input:checked");
         activeStores = Array.from(checked).map(cb => cb.value);
         renderProducts();
     });
 
-    // 匯入彈窗控制
-    const modal = document.getElementById("import-modal");
-    document.getElementById("btn-import-modal").addEventListener("click", () => modal.classList.remove("hidden"));
-    document.getElementById("close-modal").addEventListener("click", () => modal.classList.add("hidden"));
-
-    document.getElementById("btn-load-sample").addEventListener("click", () => {
-        document.getElementById("json-textarea").value = JSON.stringify([
-            {
-                id: "NEW01",
-                brand: "益力多 Yakult",
-                name: "活性乳酸菌飲品 5支裝",
-                spec: "100ml x 5",
-                category: "drinks",
-                prices: { "惠康": 13.5, "百佳": 13.0, "萬寧": null, "屈臣氏": null, "7-Eleven": 16.5, "OK便利店": 16.0 }
-            }
-        ], null, 2);
-    });
-
-    document.getElementById("btn-apply-data").addEventListener("click", () => {
-        try {
-            const raw = document.getElementById("json-textarea").value.trim();
-            if (!raw) return alert("請貼上 JSON 數據");
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-                PRODUCT_DATABASE = parsed;
-                document.getElementById("last-updated").textContent = "數據更新：剛剛 (自訂匯入)";
-                renderProducts();
-                modal.classList.add("hidden");
-            } else {
-                alert("JSON 必須為陣列格式 [...]");
-            }
-        } catch (err) {
-            alert("JSON 格式錯誤，請檢查語法：" + err.message);
-        }
-    });
-
-    // 支援上載本地 JSON 檔案
-    document.getElementById("csv-file-input").addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            document.getElementById("json-textarea").value = evt.target.result;
-        };
-        reader.readAsText(file);
-    });
-
-    // 初始化渲染
-    renderProducts();
+    // 網頁開啟時自動執行線上抓數
+    initOnlineSync();
 </script>
 </body>
 </html>
-<!-- /========第4段(格價計算核心與互動功能邏輯). END========/ -->
+<!-- /========第4段(格價計算核心與動態介面渲染). END========/ -->
