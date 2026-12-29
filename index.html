@@ -177,7 +177,7 @@
 
 <!-- /========第3/5段.(消委會官方API設定與商戶固定排位)========/ -->
 <script>
-    // 1. 消委會「格價資訊通」官方開放數據直連網址
+    // 1. 消委會「格價資訊通」官方開放數據完整直連網址
     const OFFICIAL_ENDPOINTS = {
         json: "https://consumer.org.hk",
         csv_zh: "https://consumer.org.hk"
@@ -218,25 +218,34 @@
         });
     }
 
-    // 3. 多重代理連線抓取函式
+    // 3. 多通道線上抓取函式（先試直連，再試穩定 JSON 包裝代理與串流代理）
     async function fetchOfficialText(targetUrl) {
-        const endpoints = [
-            targetUrl,
-            `https://allorigins.win{encodeURIComponent(targetUrl)}`,
-            `https://corsproxy.io{encodeURIComponent(targetUrl)}`,
-            `https://codetabs.com{encodeURIComponent(targetUrl)}`
+        const encoded = encodeURIComponent(targetUrl);
+        const channels = [
+            { url: targetUrl, wrapped: false },
+            { url: `https://allorigins.win{encoded}`, wrapped: true },
+            { url: `https://corsproxy.io{encoded}`, wrapped: false },
+            { url: `https://codetabs.com{encoded}`, wrapped: false }
         ];
 
         let lastError = null;
-        for (const url of endpoints) {
+        for (const ch of channels) {
             try {
                 const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 15000);
-                const res = await fetch(url, { signal: controller.signal });
+                const timer = setTimeout(() => controller.abort(), 20000);
+                const res = await fetch(ch.url, { signal: controller.signal });
                 clearTimeout(timer);
 
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const text = await res.text();
+
+                let text = "";
+                if (ch.wrapped) {
+                    const wrapper = await res.json();
+                    text = wrapper.contents || "";
+                } else {
+                    text = await res.text();
+                }
+
                 if (text && text.length > 500 && !text.trim().startsWith("<!DOCTYPE")) {
                     return text;
                 }
@@ -244,7 +253,7 @@
                 lastError = err;
             }
         }
-        throw new Error("線上連線受阻或代理逾時：" + (lastError?.message || "Failed to fetch"));
+        throw new Error("線上連線受阻（" + (lastError?.message || "Failed to fetch") + "）");
     }
 </script>
 <!-- /========第3/5段 END========/ -->
