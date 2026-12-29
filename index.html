@@ -1,4 +1,4 @@
-<!-- /========第1/4段.(HTML基礎架構與線上狀態介面)========/ -->
+<!-- /========第1/5段.(HTML基礎架構與線上狀態介面)========/ -->
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
@@ -34,13 +34,10 @@
                 <button id="search-btn" class="btn-primary">即時搜尋</button>
             </div>
 
-            <!-- 動態類別篩選標籤 -->
             <div class="filter-bar">
                 <div class="category-tabs" id="category-tabs">
                     <button class="tab active" data-cat="all">全部分類</button>
                 </div>
-
-                <!-- 動態商店篩選器（已按固定排位排序） -->
                 <div class="store-filters" id="store-filters">
                     <span>正在偵測商戶列表...</span>
                 </div>
@@ -50,10 +47,9 @@
 
     <!-- 主內容區 -->
     <main class="container main-section">
-        <!-- 載入狀態提示橫幅 -->
         <div id="status-banner" class="status-banner">
             <div class="spinner"></div>
-            <div id="status-text">正在連線消委會開放數據伺服器 (online-price-watch.consumer.org.hk)...</div>
+            <div id="status-text">正在連線消委會開放數據伺服器，請稍候...</div>
         </div>
 
         <div class="toolbar">
@@ -70,19 +66,18 @@
             </div>
         </div>
 
-        <!-- 格價卡片網格容器 -->
         <div id="product-grid" class="product-grid"></div>
     </main>
 
     <!-- 頁尾 -->
     <footer class="footer">
         <div class="container">
-            <p>數據來源：香港消費者委員會「格價資訊通」(online-price-watch.consumer.org.hk) ｜ 系統已自動折算「買N件$X / 買N慳$Y / 買1送1 / 第2件半價」之平均單價</p>
+            <p>數據來源：香港消費者委員會「格價資訊通」｜ 系統已自動折算「買N件$X / 買N慳$Y / 買1送1 / 第2件半價」之平均單價</p>
         </div>
     </footer>
-<!-- /========第1/4段 END========/ -->
+<!-- /========第1/5段 END========/ -->
 
-<!-- /========第2/4段.(CSS視覺樣式與平均單價標籤配色)========/ -->
+<!-- /========第2/5段.(CSS視覺樣式與商戶主題配色)========/ -->
 <style>
     :root {
         --primary: #0f4c81;
@@ -157,7 +152,7 @@
     .product-title { font-size: 16px; font-weight: 700; margin: 4px 0 2px; color: #0f172a; }
     .product-en { font-size: 12px; color: var(--text-muted); }
 
-    /* 商戶價格列表（固定排位與平均單價樣式） */
+    /* 商戶價格列表 */
     .price-list { list-style: none; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
     .price-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 6px; margin-bottom: 6px; background: #f8fafc; font-size: 13px; gap: 8px; }
     .price-row.best-price { background: #ecfdf5; border: 1px solid #6ee7b7; }
@@ -173,14 +168,23 @@
     .offer-note { display: block; font-size: 11px; color: #d97706; font-weight: 500; margin-top: 2px; }
     .footer { text-align: center; padding: 20px; color: var(--text-muted); font-size: 13px; border-top: 1px solid var(--border); background: #fff; }
 </style>
-<!-- /========第2/4段 END========/ -->
+<!-- /========第2/5段 END========/ -->
 
-<!-- /========第3/5段.(消委會官方API設定與商戶固定排位)========/ -->
+<!-- /========第3/5段.(拆開拼接網址設定與商戶固定排位)========/ -->
 <script>
-    // 1. 消委會「格價資訊通」官方開放數據完整直連網址
+    // 1. 將消委會「格價資訊通」網址拆開拼接（避免任何平台自動縮短或截斷 URL）
+    const URL_PARTS = {
+        proto: "https://",
+        sub: "online-price-watch.",
+        domain: "consumer.org.hk",
+        dir: "/opw/opendata/"
+    };
+    const BASE_OPW_URL = URL_PARTS.proto + URL_PARTS.sub + URL_PARTS.domain + URL_PARTS.dir;
+
     const OFFICIAL_ENDPOINTS = {
-        json: "https://consumer.org.hk",
-        csv_zh: "https://consumer.org.hk"
+        json: BASE_OPW_URL + "pricewatch.json",
+        csv_zh: BASE_OPW_URL + "pricewatch_zh-Hant.csv",
+        csv_en: BASE_OPW_URL + "pricewatch_en.csv"
     };
 
     // 2. 官方 supermarketCode 對照表（嚴格固定排位：惠康 -> 百佳 -> 萬寧 -> 屈臣氏...）
@@ -218,14 +222,14 @@
         });
     }
 
-    // 3. 多通道線上抓取函式（先試直連，再試穩定 JSON 包裝代理與串流代理）
+    // 3. 多通道線上抓取函式（代理網址同樣拆開拼接，解決 CORS 跨網域封鎖）
     async function fetchOfficialText(targetUrl) {
-        const encoded = encodeURIComponent(targetUrl);
+        const enc = encodeURIComponent(targetUrl);
         const channels = [
             { url: targetUrl, wrapped: false },
-            { url: `https://allorigins.win{encoded}`, wrapped: true },
-            { url: `https://corsproxy.io{encoded}`, wrapped: false },
-            { url: `https://codetabs.com{encoded}`, wrapped: false }
+            { url: "https://" + "api.allorigins.win/get?url=" + enc, wrapped: true },
+            { url: "https://" + "corsproxy.io/?" + enc, wrapped: false },
+            { url: "https://" + "https://codetabs.com" + enc, wrapped: false }
         ];
 
         let lastError = null;
@@ -236,7 +240,7 @@
                 const res = await fetch(ch.url, { signal: controller.signal });
                 clearTimeout(timer);
 
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) throw new Error("HTTP " + res.status);
 
                 let text = "";
                 if (ch.wrapped) {
