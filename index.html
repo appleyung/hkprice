@@ -170,21 +170,14 @@
 </style>
 <!-- /========第2/5段 END========/ -->
 
-<!-- /========第3/5段.(拆開拼接網址設定與商戶固定排位)========/ -->
+<!-- /========第3/5段.(高速競速連線與商戶固定排位)========/ -->
 <script>
-    // 1. 將消委會「格價資訊通」網址拆開拼接（避免任何平台自動縮短或截斷 URL）
-    const URL_PARTS = {
-        proto: "https://",
-        sub: "online-price-watch.",
-        domain: "consumer.org.hk",
-        dir: "/opw/opendata/"
-    };
-    const BASE_OPW_URL = URL_PARTS.proto + URL_PARTS.sub + URL_PARTS.domain + URL_PARTS.dir;
+    // 1. 拆開拼接消委會官方網址
+    const OPW_BASE = "https://" + "online-price-watch." + "consumer.org.hk" + "/opw/opendata/";
 
     const OFFICIAL_ENDPOINTS = {
-        json: BASE_OPW_URL + "pricewatch.json",
-        csv_zh: BASE_OPW_URL + "pricewatch_zh-Hant.csv",
-        csv_en: BASE_OPW_URL + "pricewatch_en.csv"
+        csv_zh: OPW_BASE + "pricewatch_zh-Hant.csv",
+        json: OPW_BASE + "pricewatch.json"
     };
 
     // 2. 官方 supermarketCode 對照表（嚴格固定排位：惠康 -> 百佳 -> 萬寧 -> 屈臣氏...）
@@ -222,45 +215,58 @@
         });
     }
 
-    // 3. 多通道線上抓取函式（代理網址同樣拆開拼接，解決 CORS 跨網域封鎖）
+    // 3. 單一通道限時抓取（8秒逾時）
+    async function fetchWithTimeout(channel) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+            const res = await fetch(channel.url, { signal: controller.signal });
+            clearTimeout(timer);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+
+            let text = "";
+            if (channel.wrapped) {
+                const wrapper = await res.json();
+                text = wrapper.contents || "";
+            } else {
+                text = await res.text();
+            }
+
+            if (!text || text.length < 500 || text.trim().startsWith("<!DOCTYPE")) {
+                throw new Error("回傳內容無效");
+            }
+            return text;
+        } catch (err) {
+            clearTimeout(timer);
+            throw err;
+        }
+    }
+
+    // 4. 多通道同步競速抓取（邊條最快通就用邊條，絕不卡死）
     async function fetchOfficialText(targetUrl) {
         const enc = encodeURIComponent(targetUrl);
         const channels = [
             { url: targetUrl, wrapped: false },
-            { url: "https://" + "api.allorigins.win/get?url=" + enc, wrapped: true },
+            { url: "https://" + "api.allorigins.win/raw?url=" + enc, wrapped: false },
             { url: "https://" + "corsproxy.io/?" + enc, wrapped: false },
             { url: "https://" + "https://codetabs.com" + enc, wrapped: false }
         ];
 
-        let lastError = null;
-        for (const ch of channels) {
-            try {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 20000);
-                const res = await fetch(ch.url, { signal: controller.signal });
-                clearTimeout(timer);
-
-                if (!res.ok) throw new Error("HTTP " + res.status);
-
-                let text = "";
-                if (ch.wrapped) {
-                    const wrapper = await res.json();
-                    text = wrapper.contents || "";
-                } else {
-                    text = await res.text();
-                }
-
-                if (text && text.length > 500 && !text.trim().startsWith("<!DOCTYPE")) {
-                    return text;
-                }
-            } catch (err) {
-                lastError = err;
-            }
+        try {
+            return await Promise.any(channels.map(ch => fetchWithTimeout(ch)));
+        } catch (aggErr) {
+            throw new Error("所有線上代理通道均無法連線（可能受網絡防火牆或瀏覽器安全限制阻擋）");
         }
-        throw new Error("線上連線受阻（" + (lastError?.message || "Failed to fetch") + "）");
+    }
+
+    // 覆寫載入順序：優先抓體積細、速度快 5 倍的繁體中文 CSV
+    async function loadLiveOnlineData() {
+        const csvText = await fetchOfficialText(OFFICIAL_ENDPOINTS.csv_zh);
+        return parseOfficialDataset(csvText);
     }
 </script>
 <!-- /========第3/5段 END========/ -->
+
 
 <!-- /========第4/5段.(平均單價計算引擎與JSON/CSV解析器)========/ -->
 <script>
