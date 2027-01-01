@@ -28,7 +28,7 @@
         <div class="container">
             <h2>實時對比全港超市及個人護理店（自動折算多買優惠平均單價）</h2>
             <p class="subtitle">固定商戶排位：惠康 ➔ 百佳 ➔ 萬寧 ➔ 屈臣氏 ➔ Market Place ➔ AEON ➔ 大昌食品 ➔ 龍豐 ➔ 莎莎</p>
-            
+
             <div class="search-box">
                 <input type="text" id="search-input" placeholder="支援中英文搜尋（例如：嘉頓、Garden、生命麵包、出前一丁、維他奶、Tempo...）">
                 <button id="search-btn" class="btn-primary">即時搜尋</button>
@@ -49,7 +49,7 @@
     <main class="container main-section">
         <div id="status-banner" class="status-banner">
             <div class="spinner"></div>
-            <div id="status-text">正在連線消委會開放數據伺服器，請稍候...</div>
+            <div id="status-text">正在載入數據，請稍候...</div>
         </div>
 
         <div class="toolbar">
@@ -98,6 +98,7 @@
         color: var(--text-main);
         line-height: 1.5;
     }
+
     .container { max-width: 1220px; margin: 0 auto; padding: 0 16px; }
 
     /* 導航欄 */
@@ -169,6 +170,9 @@
     .footer { text-align: center; padding: 20px; color: var(--text-muted); font-size: 13px; border-top: 1px solid var(--border); background: #fff; }
 </style>
 <!-- /========第2/5段 END========/ -->
+
+<!-- 本機數據快照（由 scripts/fetch_data.py 產生，file:// 協議下用 <script src> 載入，不受 CORS 限制） -->
+<script src="data.js"></script>
 
 <!-- /========第3/5段.(高速競速連線與商戶固定排位)========/ -->
 <script>
@@ -248,8 +252,7 @@
         const channels = [
             { url: targetUrl, wrapped: false },
             { url: "https://" + "api.allorigins.win/raw?url=" + enc, wrapped: false },
-            { url: "https://" + "corsproxy.io/?" + enc, wrapped: false },
-            { url: "https://" + "https://codetabs.com" + enc, wrapped: false }
+            { url: "https://" + "corsproxy.io/?" + enc, wrapped: false }
         ];
 
         try {
@@ -259,10 +262,51 @@
         }
     }
 
-    // 覆寫載入順序：優先抓體積細、速度快 5 倍的繁體中文 CSV
-    async function loadLiveOnlineData() {
-        const csvText = await fetchOfficialText(OFFICIAL_ENDPOINTS.csv_zh);
-        return parseOfficialDataset(csvText);
+    // 5. 本機快照備援：將 data.js 入面嘅精簡產品清單轉成前端格式
+    function normalizeLocalProducts(list) {
+        const productMap = new Map();
+        const detectedStores = new Set();
+        const detectedCategories = new Set();
+
+        list.forEach(p => {
+            if (!p.name) return;
+            detectedCategories.add(p.category || "其他貨品");
+
+            const pricesObj = {}, unitCalcObj = {};
+            for (const [code, price] of Object.entries(p.prices || {})) {
+                const sName = getStoreDisplayName(code);
+                if (sName && typeof price === "number" && price > 0) {
+                    detectedStores.add(sName);
+                    pricesObj[sName] = price;
+                    unitCalcObj[sName] = calculateEffectiveUnitPrice(price, (p.offers || {})[code]);
+                }
+            }
+
+            productMap.set(p.id || `${p.brand}_${p.name}`, {
+                id: p.id || "", brand: p.brand || "精選品牌", brandEn: p.brandEn || "",
+                name: p.name, nameEn: p.nameEn || "",
+                category: p.category || "其他貨品", subCategory: p.subCategory || "",
+                prices: pricesObj, offers: p.offers || {}, unitCalc: unitCalcObj
+            });
+        });
+
+        return {
+            products: Array.from(productMap.values()),
+            stores: sortStoresByFixedOrder(Array.from(detectedStores)),
+            categories: Array.from(detectedCategories)
+        };
+    }
+
+    // 6. 本機快照載入器：優先用 data.js（window.OPW_DATA），再試 fetch data.json
+    async function loadLocalSnapshot() {
+        if (window.OPW_DATA && Array.isArray(window.OPW_DATA.products) && window.OPW_DATA.products.length > 0) {
+            return normalizeLocalProducts(window.OPW_DATA.products);
+        }
+        const res = await fetch("data.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        if (!text || text.length < 100) throw new Error("本機快照內容無效");
+        return parseOfficialDataset(text);
     }
 </script>
 <!-- /========第3/5段 END========/ -->
@@ -467,13 +511,18 @@
         };
     }
 
+    // 7. 主載入函數：網路優先（JSON → CSV），全部失敗時自動退回本機快照 data.js
     async function loadLiveOnlineData() {
         try {
             const jsonText = await fetchOfficialText(OFFICIAL_ENDPOINTS.json);
             return parseOfficialDataset(jsonText);
         } catch (e) {
-            const csvText = await fetchOfficialText(OFFICIAL_ENDPOINTS.csv_zh);
-            return parseOfficialDataset(csvText);
+            try {
+                const csvText = await fetchOfficialText(OFFICIAL_ENDPOINTS.csv_zh);
+                return parseOfficialDataset(csvText);
+            } catch (csvErr) {
+                return await loadLocalSnapshot();
+            }
         }
     }
 </script>
@@ -651,7 +700,7 @@
 
         try {
             const data = await loadLiveOnlineData();
-            applyDatasetToUI(data, "線上已同步");
+            applyDatasetToUI(data, "數據已載入");
         } catch (err) {
             statusBanner.classList.add("error");
             statusText.innerHTML = `⚠️ ${err.message}。<br>💡 你亦可以直接點擊右上角「📂 匯入本地 JSON / CSV」，選擇你下載的 <strong>pricewatch.json</strong> 或 <strong>pricewatch_zh-Hant.csv</strong> 立即使用！`;
