@@ -30,11 +30,15 @@
             <p class="subtitle">固定商戶排位：惠康 ➔ 百佳 ➔ 萬寧 ➔ 屈臣氏 ➔ Market Place ➔ AEON ➔ 大昌食品 ➔ 龍豐 ➔ 莎莎</p>
 
             <div class="search-box">
-                <input type="text" id="search-input" placeholder="支援中英文搜尋（例如：嘉頓、Garden、生命麵包、出前一丁、維他奶、Tempo...）">
-                <button id="search-btn" class="btn-primary">即時搜尋</button>
+                <div class="search-input-wrap">
+                    <input type="text" id="search-input" placeholder="搜尋貨品，或撳右邊 📷 掃條碼">
+                    <button id="btn-scan-barcode" class="scan-inline-btn" title="掃描產品條碼">📷</button>
+                </div>
+                <button id="btn-filter-toggle" class="sq-btn filter-toggle" title="篩選分類／商戶">🏷️</button>
+                <button id="search-btn" class="sq-btn btn-primary" title="即時搜尋">🔍</button>
             </div>
 
-            <div class="filter-bar">
+            <div class="filter-bar collapsed-mobile" id="filter-bar">
                 <div class="category-tabs" id="category-tabs">
                     <button class="tab active" data-cat="all">全部分類</button>
                 </div>
@@ -52,21 +56,38 @@
             <div id="status-text">正在載入數據，請稍候...</div>
         </div>
 
-        <div class="toolbar">
-            <div class="result-count">
-                數據庫總計 <strong id="db-total">0</strong> 件貨品 ｜ 符合條件 <strong id="total-count">0</strong> 件<span id="shown-hint"></span>
+        <div class="toolbar" id="sticky-toolbar">
+            <div class="toolbar-row">
+                <div class="price-filter-box">
+                    <label>價錢：</label>
+                    <input type="number" id="price-min" placeholder="最低" min="0" step="0.5">
+                    <span class="range-sep">～</span>
+                    <input type="number" id="price-max" placeholder="最高" min="0" step="0.5">
+                </div>
+                <div class="sort-box">
+                    <label for="sort-select" class="sort-label-full">排序：</label>
+                    <select id="sort-select">
+                        <option value="lowest" selected>低至高</option>
+                        <option value="highest">高至低</option>
+                        <option value="diff">最大差價</option>
+                        <option value="default">編號順序</option>
+                    </select>
+                </div>
             </div>
-            <div class="sort-box">
-                <label for="sort-select">貨品排序（按折算後均價）：</label>
-                <select id="sort-select">
-                    <option value="diff">最大差價（慳最多）優先</option>
-                    <option value="lowest">最低平均單價優先</option>
-                    <option value="default">預設貨品編號順序</option>
-                </select>
-            </div>
+
         </div>
 
         <div id="product-grid" class="product-grid"></div>
+
+        <!-- 條碼掃描彈窗 -->
+        <div id="scan-overlay" class="scan-overlay hidden">
+            <div class="scan-video-wrap">
+                <video id="scan-video" playsinline muted></video>
+                <div class="scan-line"></div>
+            </div>
+            <div id="scan-status" class="scan-status">正在啟動相機...</div>
+            <button id="btn-scan-close" class="scan-close">關閉掃描</button>
+        </div>
 
         <!-- 滾動加載區：自動 infinite scroll ＋ 手動按鈕雙重機制 -->
         <div id="load-more-area" style="text-align:center;padding:24px 0;">
@@ -124,56 +145,130 @@
     .btn-outline:hover { background: #eff6ff; }
 
     /* 搜尋與篩選區 */
-    .hero-search { background: linear-gradient(135deg, #0f4c81 0%, #1e6091 100%); color: #fff; padding: 26px 0; }
-    .hero-search h2 { font-size: 22px; margin-bottom: 6px; }
+    .hero-search { background: linear-gradient(135deg, #0f4c81 0%, #1e6091 100%); color: #fff; padding: 32px 0; }
+    .hero-search h2 { font-size: 22px; margin-bottom: 8px; }
     .subtitle { font-size: 13px; opacity: 0.9; margin-bottom: 16px; }
     .search-box { display: flex; gap: 10px; max-width: 780px; margin-bottom: 18px; }
     .search-box input { flex: 1; padding: 12px 16px; border-radius: 8px; border: none; font-size: 15px; outline: none; }
 
-    .filter-bar { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.2); }
-    .category-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .tab { background: rgba(255,255,255,0.15); color: #fff; padding: 5px 12px; font-size: 12px; border-radius: 20px; border: none; }
+    .filter-bar { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.2); }
+    .category-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+    .tab { background: rgba(255,255,255,0.15); color: #fff; padding: 7px 14px; font-size: 13px; border-radius: 20px; border: none; }
     .tab.active, .tab:hover { background: #fff; color: var(--primary); }
-    .store-filters { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; background: rgba(0,0,0,0.15); padding: 8px 12px; border-radius: 8px; }
+    .store-filters { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; background: rgba(0,0,0,0.15); padding: 12px 16px; border-radius: 8px; }
     .store-filters label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 
     /* 狀態提示條 */
-    .status-banner { display: flex; align-items: center; gap: 12px; background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-size: 14px; font-weight: 500; }
+    .status-banner { display: flex; align-items: center; gap: 12px; background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; padding: 14px 18px; border-radius: 10px; margin-bottom: 24px; font-size: 14px; font-weight: 500; }
     .status-banner.error { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
     .status-banner.hidden { display: none; }
     .spinner { width: 18px; height: 18px; border: 3px solid #bae6fd; border-top-color: #0284c7; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* 工具列與商品網格 */
-    .main-section { padding: 24px 16px 48px; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; font-size: 14px; }
-    .sort-box select { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
-    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 20px; }
+    /* 工具列與商品網格（加大留白，易於對比） */
+    .main-section { padding: 32px 16px 56px; }
+    /* sticky：滾動超過頂部就浮喺導航欄下面，位置唔會郁 */
+    .toolbar { position: sticky; top: var(--nav-h, 0px); z-index: 90; display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; font-size: 14px; background: #fff; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .toolbar-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: nowrap; gap: 8px; overflow-x: auto; }
+    @media (max-width: 768px) {
+        /* 手機版：價錢篩選＋排序強制同一行，全部縮細確保唔溢出 */
+        .toolbar { padding: 8px 10px; gap: 6px; }
+        .price-filter-box label, .sort-label-full { font-size: 12px; white-space: nowrap; }
+        .price-filter-box input { width: 56px; padding: 7px 4px; font-size: 13px; text-align: center; }
+        .range-sep { display: none; }
+        .sort-box select { max-width: 92px; font-size: 13px; padding: 7px 6px; }
+    }
+    .price-filter-box { display: flex; align-items: center; gap: 6px; }
+    .price-filter-box input { width: 92px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; outline: none; }
+    .range-sep { color: var(--text-muted); }
+    .sort-box select { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 14px; }
+    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 28px; }
 
-    /* 單一商品格價卡片 */
-    .card { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); padding: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); display: flex; flex-direction: column; justify-content: space-between; }
-    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .brand-tag { font-size: 12px; color: var(--primary); background: #e0f2fe; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
-    .cat-tag { font-size: 11px; color: var(--text-muted); background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
-    .save-badge { font-size: 12px; color: #fff; background: var(--accent); padding: 2px 8px; border-radius: 4px; font-weight: bold; white-space: nowrap; }
-    .product-title { font-size: 16px; font-weight: 700; margin: 4px 0 2px; color: #0f172a; }
-    .product-en { font-size: 12px; color: var(--text-muted); }
+    /* 單一商品格價卡片（泡泡型圓角，加大間距同字級） */
+    .card { background: var(--bg-card); border-radius: 28px; border: 1px solid var(--border); padding: 22px 20px; box-shadow: 0 4px 14px rgba(0,0,0,0.07); display: flex; flex-direction: column; justify-content: space-between; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .brand-tag { font-size: 13px; color: var(--primary); background: #e0f2fe; padding: 4px 10px; border-radius: 6px; font-weight: 600; }
+    .cat-tag { font-size: 12px; color: var(--text-muted); background: #f1f5f9; padding: 4px 8px; border-radius: 6px; }
+    .save-badge { font-size: 13px; color: #fff; background: var(--accent); padding: 4px 10px; border-radius: 6px; font-weight: bold; white-space: nowrap; }
+    .title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+    .product-title { font-size: 18px; font-weight: 700; color: #0f172a; line-height: 1.4; }
+    .price-range { font-size: 13px; font-weight: 700; color: #047857; background: #d1fae5; padding: 3px 12px; border-radius: 999px; white-space: nowrap; }
+    .product-en { font-size: 13px; color: var(--text-muted); }
+    .code-line { font-size: 11px; color: #94a3b8; margin-top: 3px; letter-spacing: 0.5px; }
 
-    /* 商戶價格列表 */
-    .price-list { list-style: none; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
-    .price-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 6px; margin-bottom: 6px; background: #f8fafc; font-size: 13px; gap: 8px; }
-    .price-row.best-price { background: #ecfdf5; border: 1px solid #6ee7b7; }
-    .price-row.no-stock { opacity: 0.45; background: #f8fafc; }
+    /* 商戶價格泡泡列：所有商戶合成一列，自動換行 */
+    .price-list { list-style: none; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .store-chip { display: inline-flex; align-items: center; gap: 6px; background: #f8fafc; border: 1.5px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+    .store-chip.best-price { background: #ecfdf5; border-color: #34d399; box-shadow: 0 0 0 1px #34d399 inset; }
+    .chip-price { font-weight: 700; color: #0f172a; }
+    .store-chip.best-price .chip-price { color: #047857; }
+    .chip-offer { font-size: 11px; color: #d97706; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+    .store-chip.no-price { opacity: 0.45; }
     .store-col { flex: 1; min-width: 0; }
-    .store-name { display: flex; align-items: center; gap: 7px; font-weight: 600; flex-wrap: wrap; }
-    .store-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .store-name { display: flex; align-items: center; gap: 8px; font-weight: 600; flex-wrap: wrap; }
+    .store-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
     .price-col { text-align: right; flex-shrink: 0; }
-    .price-val { font-weight: 700; font-size: 15px; display: block; }
+    .price-val { font-weight: 700; font-size: 16px; display: block; }
     .avg-unit-badge { display: inline-block; font-size: 11px; font-weight: 700; color: #047857; background: #d1fae5; padding: 1px 6px; border-radius: 4px; margin-top: 2px; }
     .na-val { font-size: 12px; color: #94a3b8; font-weight: normal; }
-    .best-tag { font-size: 11px; background: var(--success); color: #fff; padding: 1px 5px; border-radius: 4px; }
-    .offer-note { display: block; font-size: 11px; color: #d97706; font-weight: 500; margin-top: 2px; }
+    .best-tag { font-size: 12px; background: var(--success); color: #fff; padding: 2px 8px; border-radius: 4px; }
+    .offer-note { display: block; font-size: 12px; color: #d97706; font-weight: 500; margin-top: 3px; }
     .footer { text-align: center; padding: 20px; color: var(--text-muted); font-size: 13px; border-top: 1px solid var(--border); background: #fff; }
+
+    /* 條碼掃描彈窗 */
+    .scan-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+    .scan-overlay.hidden { display: none; }
+    .scan-video-wrap { position: relative; width: min(92vw, 560px); aspect-ratio: 4/3; background: #000; border-radius: 12px; overflow: hidden; }
+    .scan-video-wrap video { width: 100%; height: 100%; object-fit: cover; }
+    .scan-line { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: scanmove 1.6s ease-in-out infinite; }
+    @keyframes scanmove { 0%,100% { top: 30%; } 50% { top: 70%; } }
+    .scan-status { color: #fff; font-size: 15px; text-align: center; max-width: 90vw; }
+    .scan-close { background: #ef4444; color: #fff; border: none; padding: 12px 32px; font-size: 16px; border-radius: 8px; cursor: pointer; }
+
+    /* 搜尋列按鈕：統一尺寸；相機掣半透明嵌喺輸入框入面最右邊 */
+    .sq-btn { width: 52px; height: 52px; padding: 0; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 14px; line-height: 1; }
+    .filter-toggle { display: none; background: #f59e0b; color: #1e293b; border: none; }
+    .search-input-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
+    .search-input-wrap input { width: 100%; height: 52px; border-radius: 14px; border: none; padding: 0 60px 0 16px; font-size: 16px; outline: none; }
+    .scan-inline-btn { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: none; background: #16a34a; color: #fff; font-size: 19px; opacity: 0.45; cursor: pointer; transition: opacity 0.2s; line-height: 1; }
+    .scan-inline-btn:hover { opacity: 0.9; }
+
+    /* ===== 手機版流動版面（≤768px）===== */
+    @media (max-width: 768px) {
+        .hero-search { padding: 18px 0; }
+        .hero-search h2 { font-size: 17px; line-height: 1.4; }
+        .subtitle { font-size: 11px; margin-bottom: 12px; }
+
+        /* 搜尋列：輸入框（內嵌半透明相機）＋篩選＋搜尋並成一列，掣統一尺寸 */
+        .search-box { flex-wrap: nowrap; gap: 6px; margin-bottom: 10px; }
+        .sq-btn { width: 52px; height: 52px; }
+
+        /* 篩選區：手機版預設收起，撳按鈕先展開 */
+        .filter-toggle { display: inline-block; margin-bottom: 4px; }
+        .filter-bar.collapsed-mobile { display: none; }
+        .category-tabs { gap: 6px; }
+        .tab { padding: 6px 10px; font-size: 12px; }
+        .store-filters { gap: 8px 14px; padding: 10px 12px; font-size: 13px; }
+
+        /* 導航欄縮小 */
+        .navbar { padding: 10px 0; }
+        .logo h1 { font-size: 16px; }
+        .nav-actions { gap: 6px; }
+        .btn-outline { padding: 5px 8px; font-size: 12px; }
+
+        /* 商品區：單欄、縮小間距同字級 */
+        .main-section { padding: 16px 10px 40px; }
+        .toolbar { padding: 10px 12px; margin-bottom: 16px; font-size: 13px; }
+        .product-grid { grid-template-columns: 1fr; gap: 14px; }
+        .card { padding: 14px; border-radius: 12px; }
+        .product-title { font-size: 16px; margin: 4px 0 2px; }
+        .product-en { font-size: 11px; }
+        .brand-tag, .cat-tag, .save-badge { font-size: 11px; padding: 3px 7px; }
+        .price-list { margin-top: 10px; padding-top: 8px; }
+        .price-row { padding: 7px 10px; font-size: 13px; margin-bottom: 5px; }
+        .price-val { font-size: 14px; }
+        .status-banner { padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+    }
 </style>
 <!-- /========第2/5段 END========/ -->
 
@@ -544,13 +639,14 @@
     let activeStores = [];
     let currentCategory = "all";
     let searchQuery = "";
-    let sortBy = "diff";
+    let sortBy = "lowest";
+    let priceMin = null, priceMax = null;
+    let lastMatchCount = 0;   // 最近一次篩選後嘅符合件數（取代已刪除嘅計數列）
 
     const productGrid = document.getElementById("product-grid");
     const statusBanner = document.getElementById("status-banner");
     const statusText = document.getElementById("status-text");
-    const dbTotalEl = document.getElementById("db-total");
-    const totalCountEl = document.getElementById("total-count");
+
     const lastUpdatedEl = document.getElementById("last-updated");
     const searchInput = document.getElementById("search-input");
     const sortSelect = document.getElementById("sort-select");
@@ -582,21 +678,33 @@
         });
 
         if (validUnitPrices.length === 0) {
-            return { minUnitPrice: Infinity, diff: 0, validCount: 0, orderedStores: fixedOrderStores };
+            return { minUnitPrice: Infinity, maxUnitPrice: Infinity, diff: 0, validCount: 0, orderedStores: fixedOrderStores };
         }
 
         const minUnitPrice = Math.min(...validUnitPrices);
         const maxUnitPrice = Math.max(...validUnitPrices);
         const diff = +(maxUnitPrice - minUnitPrice).toFixed(2);
 
-        return { minUnitPrice, diff, validCount: validUnitPrices.length, orderedStores: fixedOrderStores };
+        return { minUnitPrice, maxUnitPrice, diff, validCount: validUnitPrices.length, orderedStores: fixedOrderStores };
     }
 
     function renderProducts() {
         const keyword = searchQuery.trim().toLowerCase();
 
+        // 價錢篩選：任何一間已啟用商戶嘅原價喺 [priceMin, priceMax] 範圍內即合資格
+        function matchesPriceFilter(item) {
+            if (priceMin === null && priceMax === null) return true;
+            for (const store of activeStores) {
+                const p = item.prices[store];
+                if (typeof p !== "number" || p <= 0) continue;
+                if ((priceMin === null || p >= priceMin) && (priceMax === null || p <= priceMax)) return true;
+            }
+            return false;
+        }
+
         let filtered = LIVE_PRODUCTS.filter(item => {
             const matchCat = currentCategory === "all" || item.category === currentCategory;
+            const matchPrice = matchesPriceFilter(item);
             const matchText = !keyword ||
                 item.name.toLowerCase().includes(keyword) ||
                 item.nameEn.toLowerCase().includes(keyword) ||
@@ -604,7 +712,7 @@
                 item.brandEn.toLowerCase().includes(keyword) ||
                 item.subCategory.toLowerCase().includes(keyword) ||
                 item.id.toLowerCase().includes(keyword);
-            return matchCat && matchText;
+            return matchCat && matchPrice && matchText;
         });
 
         let enriched = filtered
@@ -615,22 +723,21 @@
             enriched.sort((a, b) => b.analysis.diff - a.analysis.diff);
         } else if (sortBy === "lowest") {
             enriched.sort((a, b) => a.analysis.minUnitPrice - b.analysis.minUnitPrice);
+        } else if (sortBy === "highest") {
+            enriched.sort((a, b) => b.analysis.minUnitPrice - a.analysis.minUnitPrice);
         }
 
-        totalCountEl.textContent = enriched.length;
+        lastMatchCount = enriched.length;   // 供掃描條碼提示用
         displayLimit = Math.min(displayLimit, Math.max(enriched.length, PAGE_SIZE));
         const shownCount = Math.min(displayLimit, enriched.length);
         const displayList = enriched.slice(0, shownCount);
 
-        // 更新「顯示前 N 項」提示同加載按鈕狀態
-        const shownHintEl = document.getElementById("shown-hint");
+        // 更新加載按鈕狀態
         const btnLoadMore = document.getElementById("btn-load-more");
         if (enriched.length > shownCount) {
-            shownHintEl.textContent = `（顯示前 ${shownCount} 項，向下滾動或點擊按鈕加載）`;
             btnLoadMore.style.display = "inline-block";
             btnLoadMore.textContent = `加載更多貨品（尚有 ${enriched.length - shownCount} 件）`;
         } else {
-            shownHintEl.textContent = enriched.length > 0 ? `（已顯示全部 ${enriched.length} 項）` : "";
             btnLoadMore.style.display = "none";
         }
 
@@ -640,48 +747,37 @@
         }
 
         productGrid.innerHTML = displayList.map(item => {
-            const { minUnitPrice, diff, validCount, orderedStores } = item.analysis;
+            const { minUnitPrice, maxUnitPrice, diff, validCount, orderedStores } = item.analysis;
 
-            const rowsHtml = orderedStores.map(store => {
+            // 有價格嘅商戶照固定次序排喺前面；無價格嘅全部抽埋去最底
+            const pricedChips = [], missingChips = [];
+            orderedStores.forEach(store => {
                 const price = item.prices[store];
                 const hasPrice = typeof price === "number" && price > 0;
                 const dotColor = getStoreColorByName(store);
 
                 if (!hasPrice) {
-                    return `
-                        <li class="price-row no-stock">
-                            <div class="store-col">
-                                <span class="store-name">
-                                    <span class="store-dot" style="background:${dotColor}"></span>
-                                    ${store}
-                                </span>
-                            </div>
-                            <div class="price-col"><span class="na-val">—</span></div>
-                        </li>
-                    `;
+                    missingChips.push(`<li class="store-chip no-price" title="${store}：無價格資料">
+                        <span class="store-dot" style="background:${dotColor}"></span>${store}
+                    </li>`);
+                    return;
                 }
 
                 const calc = item.unitCalc?.[store] || { unitPrice: price, hasPromoAvg: false, qty: 1 };
                 const isBest = calc.unitPrice === minUnitPrice && validCount > 1;
                 const offerText = item.offers[store] || "";
 
-                return `
-                    <li class="price-row ${isBest ? 'best-price' : ''}">
-                        <div class="store-col">
-                            <span class="store-name">
-                                <span class="store-dot" style="background:${dotColor}"></span>
-                                ${store}
-                                ${isBest ? '<span class="best-tag">均價最平</span>' : ''}
-                            </span>
-                            ${offerText ? `<span class="offer-note">🏷️ ${offerText}</span>` : ''}
-                        </div>
-                        <div class="price-col">
-                            <span class="price-val">$${price.toFixed(2)}</span>
-                            ${calc.hasPromoAvg ? `<span class="avg-unit-badge">平均 $${calc.unitPrice.toFixed(2)}/件</span>` : ''}
-                        </div>
-                    </li>
-                `;
-            }).join("");
+                const priceLabel = calc.hasPromoAvg
+                    ? `$${price.toFixed(2)}<span class="avg-unit-badge">均$${calc.unitPrice.toFixed(2)}</span>`
+                    : `$${price.toFixed(2)}`;
+
+                pricedChips.push(`<li class="store-chip ${isBest ? 'best-price' : ''}" title="${offerText ? "優惠：" + offerText.replace(/"/g, "'") : store}">
+                    <span class="store-dot" style="background:${dotColor}"></span>${isBest ? "👑" : ""}${store}
+                    <span class="chip-price">${priceLabel}</span>
+                </li>`);
+            });
+
+            const rowsHtml = pricedChips.join("") + missingChips.join("");
 
             return `
                 <article class="card">
@@ -693,8 +789,12 @@
                             </div>
                             ${diff > 0 ? `<span class="save-badge">均價最高慳 $${diff.toFixed(2)}</span>` : ''}
                         </div>
-                        <h3 class="product-title">${item.name}</h3>
+                        <div class="title-row">
+                            <h3 class="product-title">${item.name}</h3>
+                            ${validCount > 0 && isFinite(minUnitPrice) ? `<span class="price-range">最低 $${minUnitPrice.toFixed(2)} ｜ 最高 $${maxUnitPrice.toFixed(2)}</span>` : ''}
+                        </div>
                         ${item.nameEn ? `<div class="product-en">${item.nameEn}</div>` : ''}
+                        <div class="code-line">貨品編號：${item.id || "—"}${item.barcode ? ` ｜ 條碼：${item.barcode}` : ""}</div>
                     </div>
                     <ul class="price-list">${rowsHtml}</ul>
                 </article>
@@ -729,7 +829,6 @@
         ALL_STORES = data.stores;
         activeStores = [...ALL_STORES];
 
-        dbTotalEl.textContent = LIVE_PRODUCTS.length;
         buildDynamicFilters(data.categories, data.stores);
         renderProducts();
 
@@ -738,18 +837,50 @@
         lastUpdatedEl.textContent = `${sourceLabel}：${now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' })} (${LIVE_PRODUCTS.length}件貨品)`;
     }
 
+    // 格式化時間標籤（顯示最後更新時間用）
+    function formatTimeLabel(date) {
+        return date.toLocaleString('zh-HK', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    // 啟動流程：先用已有本機快照即時顯示，再喺背景同步最新數據
     async function initOnlineSync() {
         statusBanner.classList.remove("hidden", "error");
-        statusText.textContent = "正在從消委會伺服器下載最新 pricewatch.json / CSV 數據，請稍候...";
-        lastUpdatedEl.textContent = "連線狀態：同步中...";
+        lastUpdatedEl.textContent = "連線狀態：載入中...";
+
+        // 第一步：立即用 data.js 本機快照（零等待，唔會卡住）
+        let snapshotLoaded = false;
+        try {
+            const localData = await loadLocalSnapshot();
+            if (localData && localData.products.length > 0) {
+                applyDatasetToUI(localData, "本地快照");
+                snapshotLoaded = true;
+                // 顯示快照產生時間（由 fetch_data.py 寫入 window.OPW_DATA.fetchedAt）
+                const fetchedAt = (window.OPW_DATA && window.OPW_DATA.fetchedAt) ? new Date(window.OPW_DATA.fetchedAt.replace(" ", "T")) : null;
+                if (fetchedAt && !isNaN(fetchedAt.getTime())) {
+                    lastUpdatedEl.textContent = `本地快照（最後更新：${formatTimeLabel(fetchedAt)}）・${LIVE_PRODUCTS.length}件貨品`;
+                }
+            }
+        } catch (e) { /* 無快照就繼續試線上 */ }
+
+        // 第二步：背景同步最新數據，成功後無縫替換畫面
+        statusText.textContent = snapshotLoaded
+            ? "已載入本地快照，正在背景同步消委會最新數據..."
+            : "正在從消委會伺服器下載最新 pricewatch.json / CSV 數據，請稍候...";
 
         try {
-            const data = await loadLiveOnlineData();
-            applyDatasetToUI(data, "數據已載入");
+            const freshData = await loadLiveOnlineData();
+            applyDatasetToUI(freshData, "線上已同步");
+            lastUpdatedEl.textContent = `線上最新（最後更新：${formatTimeLabel(new Date())}）・${LIVE_PRODUCTS.length}件貨品`;
         } catch (err) {
-            statusBanner.classList.add("error");
-            statusText.innerHTML = `⚠️ ${err.message}。<br>💡 你亦可以直接點擊右上角「📂 匯入本地 JSON / CSV」，選擇你下載的 <strong>pricewatch.json</strong> 或 <strong>pricewatch_zh-Hant.csv</strong> 立即使用！`;
-            lastUpdatedEl.textContent = "連線狀態：等待匯入 / 離線";
+            if (!snapshotLoaded) {
+                statusBanner.classList.add("error");
+                statusText.innerHTML = `⚠️ ${err.message}。<br>💡 請行 <strong>python scripts/fetch_data.py</strong> 產生本機快照，或點擊右上角「📂 匯入本地 JSON / CSV」手動載入。`;
+                lastUpdatedEl.textContent = "連線狀態：等待數據";
+            } else {
+                // 已有快照顯示緊，背景同步失敗只係輕量提示，唔影響使用
+                statusBanner.classList.remove("error");
+                statusText.innerHTML = `ℹ️ 背景同步失敗（${err.message}），目前顯示本地快照數據。`;
+            }
         }
     }
 
@@ -772,6 +903,106 @@
         reader.readAsText(file);
     });
 
+    // ===== 條碼掃描功能（原生 BarcodeDetector ＋ Open Food Facts 查名）=====
+    const scanOverlay = document.getElementById("scan-overlay");
+    const scanVideo = document.getElementById("scan-video");
+    const scanStatus = document.getElementById("scan-status");
+    let scanStream = null, scanTimer = null, scanningActive = false;
+
+    function stopScan() {
+        scanningActive = false;
+        if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+        if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+        scanOverlay.classList.add("hidden");
+    }
+
+    // 掃到條碼後：先用 Open Food Facts 公開資料庫查產品名，再自動搜尋
+    async function handleBarcode(rawCode) {
+        stopScan();
+        scanStatus.textContent = "已掃描到條碼：" + rawCode;
+        let queryText = rawCode;
+
+        // 途徑一：Open Food Facts（免費公開，無需 API key）查產品名＋品牌
+        try {
+            const res = await fetch("https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(rawCode) + ".json?fields=product_name,brands,generic_name");
+            if (res.ok) {
+                const j = await res.json();
+                if (j.status === 1 && j.product) {
+                    const pName = j.product.product_name || "";
+                    const pBrand = (j.product.brands || "").split(",")[0].trim();
+                    queryText = [pBrand, pName].filter(Boolean).join(" ") || rawCode;
+                }
+            }
+        } catch (e) { /* 查名失敗就用原始條碼搜尋 */ }
+
+        // 途徑二：直接喺現有數據庫搵（貨品編號／名稱／品牌）
+        searchInput.value = queryText;
+        searchQuery = queryText;
+        displayLimit = PAGE_SIZE;
+        renderProducts();
+
+        const matched = lastMatchCount;
+        scanStatus.innerHTML = `條碼 ${rawCode} → 已搜尋「${queryText}」，符合 ${matched} 件。<br>（若無結果，可能係本數據庫未收錄呢隻貨品）`;
+        // 如果完全冇符合條件，保留彈窗 2.5 秒俾用戶睇提示再自動關閉
+        if (Number(matched) === 0) {
+            setTimeout(() => { if (!scanningActive) scanOverlay.classList.add("hidden"); }, 2500);
+        }
+    }
+
+    async function startScan() {
+        // 檢查原生 BarcodeDetector 支援
+        if (!("BarcodeDetector" in window)) {
+            alert("此瀏覽器唔支援內建條碼偵測（BarcodeDetector）。\n建議用 Chrome／Edge 最新版本，或手動輸入產品名稱搜尋。");
+            return;
+        }
+        try {
+            const formats = await window.BarcodeDetector.getSupportedFormats();
+            const wanted = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"].filter(f => formats.includes(f));
+            if (wanted.length === 0) { alert("此裝置唔支援常見商品條碼格式。"); return; }
+
+            scanOverlay.classList.remove("hidden");
+            scanStatus.textContent = "正在啟動相機，請對準產品條碼...";
+            scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            scanVideo.srcObject = scanStream;
+            await scanVideo.play();
+
+            const detector = new window.BarcodeDetector({ formats: wanted });
+            scanningActive = true;
+            let lastCode = "", lastHit = 0;
+
+            // 每 350ms 偵測一次；同一條碼 2 秒內不重複觸發
+            scanTimer = setInterval(async () => {
+                if (!scanningActive || scanVideo.readyState < 2) return;
+                try {
+                    const codes = await detector.detect(scanVideo);
+                    if (codes.length > 0) {
+                        const code = codes[0].rawValue;
+                        const now = Date.now();
+                        if (code === lastCode && now - lastHit < 2000) return;
+                        lastCode = code; lastHit = now;
+                        handleBarcode(code);
+                    }
+                } catch (e) { /* 偵測錯誤忽略，繼續掃描 */ }
+            }, 350);
+        } catch (err) {
+            stopScan();
+            alert("無法開啟相機：" + err.message + "\n請確認已授權瀏覽器使用攝影機。");
+        }
+    }
+
+    document.getElementById("btn-scan-barcode").addEventListener("click", startScan);
+    document.getElementById("btn-scan-close").addEventListener("click", stopScan);
+
+    // 手機版篩選收合：預設收起，撳「篩選分類／商戶」展開／收起
+    const filterBar = document.getElementById("filter-bar");
+    const btnFilterToggle = document.getElementById("btn-filter-toggle");
+    btnFilterToggle.addEventListener("click", () => {
+        const collapsed = filterBar.classList.toggle("collapsed-mobile");
+        // 只更新文字部分，保留圖示 span 結構
+        const textSpan = btnFilterToggle.querySelector(".btn-text");
+        if (textSpan) textSpan.textContent = collapsed ? "篩選" : "收起";
+    });
+
     document.getElementById("btn-reload-online").addEventListener("click", initOnlineSync);
     document.getElementById("search-btn").addEventListener("click", () => {
         searchQuery = searchInput.value;
@@ -785,8 +1016,21 @@
     });
     sortSelect.addEventListener("change", (e) => {
         sortBy = e.target.value;
+        displayLimit = PAGE_SIZE;
         renderProducts();
     });
+
+    // 價錢篩選：輸入時即時過濾（重置分頁）
+    const priceMinInput = document.getElementById("price-min");
+    const priceMaxInput = document.getElementById("price-max");
+    function onPriceFilterChange() {
+        priceMin = priceMinInput.value === "" ? null : parseFloat(priceMinInput.value);
+        priceMax = priceMaxInput.value === "" ? null : parseFloat(priceMaxInput.value);
+        displayLimit = PAGE_SIZE;
+        renderProducts();
+    }
+    priceMinInput.addEventListener("input", onPriceFilterChange);
+    priceMaxInput.addEventListener("input", onPriceFilterChange);
     document.getElementById("category-tabs").addEventListener("click", (e) => {
         if (!e.target.classList.contains("tab")) return;
         document.querySelectorAll(".tab").forEach(btn => btn.classList.remove("active"));
@@ -800,6 +1044,14 @@
         activeStores = sortStoresByFixedOrder(Array.from(checked).map(cb => cb.value));
         renderProducts();
     });
+
+    // 將導航欄實際高度寫入 CSS 變數，俾 sticky toolbar 貼喺佢下面
+    function syncNavHeight() {
+        const nav = document.querySelector(".navbar");
+        if (nav) document.documentElement.style.setProperty("--nav-h", nav.offsetHeight + "px");
+    }
+    window.addEventListener("resize", syncNavHeight);
+    syncNavHeight();
 
     initOnlineSync();
 </script>
