@@ -54,7 +54,7 @@
 
         <div class="toolbar">
             <div class="result-count">
-                數據庫總計 <strong id="db-total">0</strong> 件貨品 ｜ 符合條件 <strong id="total-count">0</strong> 件（顯示前 60 項）
+                數據庫總計 <strong id="db-total">0</strong> 件貨品 ｜ 符合條件 <strong id="total-count">0</strong> 件<span id="shown-hint"></span>
             </div>
             <div class="sort-box">
                 <label for="sort-select">貨品排序（按折算後均價）：</label>
@@ -67,6 +67,12 @@
         </div>
 
         <div id="product-grid" class="product-grid"></div>
+
+        <!-- 滾動加載區：自動 infinite scroll ＋ 手動按鈕雙重機制 -->
+        <div id="load-more-area" style="text-align:center;padding:24px 0;">
+            <button id="btn-load-more" class="btn-primary" style="display:none;">加載更多貨品</button>
+            <div id="scroll-sentinel" style="height:1px;"></div>
+        </div>
     </main>
 
     <!-- 頁尾 -->
@@ -530,6 +536,9 @@
 
 <!-- /========第5/5段.(格價卡片渲染與使用者互動控制)========/ -->
 <script>
+    const PAGE_SIZE = 60;
+    let displayLimit = PAGE_SIZE;   // 目前已顯示嘅貨品數量（滾動加載用）
+
     let LIVE_PRODUCTS = [];
     let ALL_STORES = [];
     let activeStores = [];
@@ -609,7 +618,21 @@
         }
 
         totalCountEl.textContent = enriched.length;
-        const displayList = enriched.slice(0, 60);
+        displayLimit = Math.min(displayLimit, Math.max(enriched.length, PAGE_SIZE));
+        const shownCount = Math.min(displayLimit, enriched.length);
+        const displayList = enriched.slice(0, shownCount);
+
+        // 更新「顯示前 N 項」提示同加載按鈕狀態
+        const shownHintEl = document.getElementById("shown-hint");
+        const btnLoadMore = document.getElementById("btn-load-more");
+        if (enriched.length > shownCount) {
+            shownHintEl.textContent = `（顯示前 ${shownCount} 項，向下滾動或點擊按鈕加載）`;
+            btnLoadMore.style.display = "inline-block";
+            btnLoadMore.textContent = `加載更多貨品（尚有 ${enriched.length - shownCount} 件）`;
+        } else {
+            shownHintEl.textContent = enriched.length > 0 ? `（已顯示全部 ${enriched.length} 項）` : "";
+            btnLoadMore.style.display = "none";
+        }
 
         if (displayList.length === 0) {
             productGrid.innerHTML = `<p style="grid-column:1/-1;text-align:center;padding:40px;color:#64748b;">找不到符合條件的格價貨品，請嘗試其他中英文關鍵字。</p>`;
@@ -679,7 +702,29 @@
         }).join("");
     }
 
+    // 加載下一頁：增加顯示配額並重新渲染
+    function loadMoreProducts() {
+        displayLimit += PAGE_SIZE;
+        renderProducts();
+    }
+
+    document.getElementById("btn-load-more").addEventListener("click", loadMoreProducts);
+
+    // IntersectionObserver：滾動到 Sentinel 就自動加載下一頁（infinite scroll）
+    const scrollSentinel = document.getElementById("scroll-sentinel");
+    if ("IntersectionObserver" in window) {
+        new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && displayLimit < LIVE_PRODUCTS.length + 1) {
+                    const btn = document.getElementById("btn-load-more");
+                    if (btn.style.display !== "none") loadMoreProducts();
+                }
+            });
+        }, { rootMargin: "400px" }).observe(scrollSentinel);
+    }
+
     function applyDatasetToUI(data, sourceLabel) {
+        displayLimit = PAGE_SIZE;   // 換數據庫時重置分頁
         LIVE_PRODUCTS = data.products;
         ALL_STORES = data.stores;
         activeStores = [...ALL_STORES];
@@ -730,10 +775,12 @@
     document.getElementById("btn-reload-online").addEventListener("click", initOnlineSync);
     document.getElementById("search-btn").addEventListener("click", () => {
         searchQuery = searchInput.value;
+        displayLimit = PAGE_SIZE;   // 搜尋條件改變時重置分頁
         renderProducts();
     });
     searchInput.addEventListener("input", (e) => {
         searchQuery = e.target.value;
+        displayLimit = PAGE_SIZE;
         renderProducts();
     });
     sortSelect.addEventListener("change", (e) => {
@@ -745,6 +792,7 @@
         document.querySelectorAll(".tab").forEach(btn => btn.classList.remove("active"));
         e.target.classList.add("active");
         currentCategory = e.target.dataset.cat;
+        displayLimit = PAGE_SIZE;
         renderProducts();
     });
     document.getElementById("store-filters").addEventListener("change", () => {
