@@ -2,8 +2,10 @@ name: Daily Fetch Data
 
 on:
   schedule:
-    # 使用 UTC 時間。例如：UTC 00:00 等於香港/台灣時間每日早上 08:00
-    - cron: '0 0 * * *'
+    # 使用 UTC 時間。UTC+8（香檳/台灣時間）轉換如下：
+    # - 每日 06:00 HKT = UTC 22:00（前一日）
+    # - 每日 18:00 HKT = UTC 10:00
+    - cron: '0 10,22 * * *'
   workflow_dispatch: # 允許你在 GitHub 網頁上手動點擊執行測試
 
 permissions:
